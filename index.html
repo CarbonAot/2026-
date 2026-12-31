@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>For Nijum — New Year 2027</title>
+<style>
+  :root {
+    --bg: #08050b;
+    --panel: rgba(20, 12, 26, 0.72);
+    --border: rgba(255, 165, 215, 0.28);
+    --text: #fff5fa;
+    --muted: rgba(255, 232, 245, 0.78);
+    --accent: #ff6eb4;
+    --gold: #ffd48a;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    overflow: hidden;
+  }
+  #stage {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: manipulation;
+  }
+  #progress {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    display: flex;
+    gap: 2px;
+    padding: 0 2px;
+    z-index: 20;
+    pointer-events: none;
+  }
+  #progress span {
+    flex: 1;
+    height: 100%;
+    background: rgba(255, 255, 255, 0.18);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  #progress i {
+    display: block;
+    width: 0%;
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--gold));
+  }
+  #controls {
+    position: fixed;
+    top: 12px;
+    right: 12px;
+    z-index: 30;
+    display: flex;
+    gap: 8px;
+  }
+  .btn {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 7px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn:active { transform: scale(0.96); }
+  #finale {
+    position: fixed;
+    inset: 0;
+    z-index: 25;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: radial-gradient(circle at center, rgba(16, 8, 22, 0.25), rgba(8, 5, 11, 0.72));
+    pointer-events: none;
+  }
+  #finale.show { display: flex; }
+  .finale-card {
+    pointer-events: auto;
+    max-width: 360px;
+    width: 100%;
+    text-align: center;
+    padding: 24px 20px;
+    border-radius: 22px;
+    background: rgba(22, 12, 30, 0.78);
+    border: 1px solid var(--border);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+  }
+  .finale-card h2 {
+    margin: 0 0 8px;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--gold);
+  }
+  .finale-card p {
+    margin: 0 0 16px;
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--muted);
+  }
+  .finale-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .finale-actions .btn.primary {
+    background: linear-gradient(135deg, #ff5ca8, #f3a858);
+    color: #160914;
+    border: none;
+  }
+  #toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    z-index: 40;
+    background: rgba(22, 12, 30, 0.9);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-size: 12px;
+    opacity: 0;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+    pointer-events: none;
+  }
+  #toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+</style>
+</head>
+<body>
+  <div id="progress"></div>
+  <div id="controls">
+    <button class="btn" id="photoBtn" type="button">Photo</button>
+    <button class="btn" id="soundBtn" type="button">Sound: Off</button>
+    <button class="btn" id="replayBtn" type="button">Replay</button>
+  </div>
+  <input id="photoInput" type="file" accept="image/*" hidden />
+  <canvas id="stage"></canvas>
+
+  <div id="finale">
+    <div class="finale-card">
+      <h2>For Nijum — 2027</h2>
+      <p>Here&apos;s to every quiet night, every laugh, and every lantern we light together in 2027.<br/>— Sabit</p>
+      <div class="finale-actions">
+        <button class="btn primary" id="launchBtn" type="button">Send a Lantern</button>
+        <button class="btn" id="finaleReplayBtn" type="button">Replay</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+<script>
+(() => {
+  const CONFIG = {
+    senderName: "Sabit",
+    recipientName: "Nijum",
+    photoPath: "./nijum.jpg",
+    storageKey: "for_nijum_2027_photo_v1",
+    scenes: [
+      { id: "journey", duration: 2900 },
+      { id: "envelope", duration: 2800 },
+      { id: "fireworks", duration: 2600 },
+      { id: "letter", duration: 4200 },
+      { id: "morph", duration: 3000 },
+      { id: "lanterns", duration: 5200 }
+    ],
+    letterLines: [
+      "Dear Nijum,",
+      "This year had a lot of days, but the best",
+      "ones had you in them. Whatever 2027",
+      "brings, I want you in it.",
+      "With love, Sabit"
+    ]
+  };
+
+  const canvas = document.getElementById("stage");
+  const ctx = canvas.getContext("2d", { alpha: false });
+  const progressEl = document.getElementById("progress");
+  const photoInput = document.getElementById("photoInput");
+  const photoBtn = document.getElementById("photoBtn");
+  const soundBtn = document.getElementById("soundBtn");
+  const replayBtn = document.getElementById("replayBtn");
+  const finaleEl = document.getElementById("finale");
+  const launchBtn = document.getElementById("launchBtn");
+  const finaleReplayBtn = document.getElementById("finaleReplayBtn");
+  const toastEl = document.getElementById("toast");
+
+  const bars = CONFIG.scenes.map(() => {
+    const slot = document.createElement("span");
+    const fill = document.createElement("i");
+    slot.appendChild(fill);
+    progressEl.appendChild(slot);
+    return fill;
+  });
+
+  let width = 360;
+  let height = 640;
+  let dpr = 1;
+  let sceneIndex = 0;
+  let sceneStart = performance.now();
+  let soundOn = false;
+  let audioCtx = null;
+  let userPhoto = null;
+  let photoReady = false;
+
+  const stars = Array.from({ length: 64 }, (_, i) => ({
+    x: ((i * 73) % 1000) / 1000,
+    y: ((i * 137) % 1000) / 1000,
+    r: 0.7 + (i % 3) * 0.55,
+    phase: i * 0.7
+  }));
+
+  const lanterns = Array.from({ length: 24 }, (_, i) => ({
+    x: ((i * 97 + 40) % 1000) / 1000,
+    y: ((i * 191) % 1000) / 1000,
+    size: 10 + (i % 4) * 7,
+    speed: 0.018 + (i % 5) * 0.006,
+    sway: (i % 2 === 0 ? 1 : -1) * (0.4 + (i % 3) * 0.2),
+    hue: i % 3 === 0 ? "#ff98c8" : "#ffcb7d"
+  }));
+
+  const bursts = [];
+
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => toastEl.classList.remove("show"), 2200);
+  }
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    width = canvas.clientWidth || window.innerWidth;
+    height = canvas.clientHeight || window.innerHeight;
+    canvas.width = Math.max(1, Math.floor(width * dpr));
+    canvas.height = Math.max(1, Math.floor(height * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function loadPhotoFromSrc(src, saveLocal) {
+    const img = new Image();
+    img.onload = () => {
+      userPhoto = img;
+      photoReady = true;
+      if (saveLocal) {
+        try { localStorage.setItem(CONFIG.storageKey, src); } catch (_) {}
+      }
+    };
+    img.onerror = () => {
+      photoReady = false;
+    };
+    img.src = src;
+  }
+
+  function initPhoto() {
+    try {
+      const saved = localStorage.getItem(CONFIG.storageKey);
+      if (saved) {
+        loadPhotoFromSrc(saved, false);
+        return;
+      }
+    } catch (_) {}
+    loadPhotoFromSrc(CONFIG.photoPath, false);
+  }
+
+  function triggerChime() {
+    if (!soundOn) return;
+    try {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AC();
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(523.25, now);
+      osc.frequency.exponentialRampToValueAtTime(783.99, now + 0.35);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(0.05, now + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.75);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.8);
+    } catch (_) {}
+  }
+
+  function spawnBurst(x, y, count = 24) {
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.2;
+      const speed = 1.4 + Math.random() * 3.4;
+      bursts.push({
+        x, y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: 1,
+        color: i % 2 === 0 ? "#ff79bc" : "#ffd68a"
+      });
+    }
+  }
+
+  function setScene(idx) {
+    sceneIndex = Math.max(0, Math.min(CONFIG.scenes.length - 1, idx));
+    sceneStart = performance.now();
+    finaleEl.classList.toggle("show", sceneIndex === CONFIG.scenes.length - 1);
+    if (sceneIndex === 2 || sceneIndex === CONFIG.scenes.length - 1) {
+      spawnBurst(width * 0.5, height * 0.32, 30);
+    }
+  }
+
+  function drawBackground(t) {
+    const grad = ctx.createLinearGradient(0, 0, 0, height);
+    grad.addColorStop(0, "#0b0612");
+    grad.addColorStop(0.55, "#190b24");
+    grad.addColorStop(1, "#09050d");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+
+    for (const s of stars) {
+      const alpha = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(t * 0.002 + s.phase));
+      ctx.fillStyle = `rgba(255, 244, 250, ${alpha.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(s.x * width, s.y * height * 0.85, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawPhotoOrFallback(x, y, w, h, radius = 16) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, radius);
+    ctx.clip();
+
+    if (photoReady && userPhoto) {
+      const iw = userPhoto.naturalWidth || userPhoto.width;
+      const ih = userPhoto.naturalHeight || userPhoto.height;
+      const scale = Math.max(w / iw, h / ih);
+      const dw = iw * scale;
+      const dh = ih * scale;
+      ctx.drawImage(userPhoto, x + (w - dw) * 0.5, y + (h - dh) * 0.5, dw, dh);
+    } else {
+      const g = ctx.createLinearGradient(x, y, x + w, y + h);
+      g.addColorStop(0, "#5e1d49");
+      g.addColorStop(0.55, "#9f3668");
+      g.addColorStop(1, "#e29b62");
+      ctx.fillStyle = g;
+      ctx.fillRect(x, y, w, h);
+
+      ctx.fillStyle = "rgba(255, 224, 185, 0.35)";
+      ctx.beginPath();
+      ctx.arc(x + w * 0.5, y + h * 0.38, Math.min(w, h) * 0.22, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "rgba(255, 245, 250, 0.9)";
+      ctx.font = "600 14px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("Tap Photo for Nijum", x + w * 0.5, y + h * 0.78);
+    }
+    ctx.restore();
+  }
+
+  function drawScene(id, p, t) {
+    const cx = width * 0.5;
+    const cy = height * 0.5;
+
+    if (id === "journey") {
+      ctx.fillStyle = "#2b1644";
+      ctx.beginPath();
+      ctx.moveTo(cx - 28, height * 0.44);
+      ctx.quadraticCurveTo(cx + 95, height * 0.62, cx - 75, height);
+      ctx.lineTo(cx + 95, height);
+      ctx.quadraticCurveTo(cx + 150, height * 0.64, cx + 28, height * 0.44);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#ffd48a";
+      ctx.font = "700 26px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("2026  →  2027", cx, height * 0.34);
+
+      const walkX = cx - 40 + p * 80;
+      const walkY = height * 0.84 - p * height * 0.36;
+      ctx.fillStyle = "#ff85c2";
+      ctx.beginPath();
+      ctx.arc(walkX, walkY, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fff5fa";
+      ctx.font = "600 13px system-ui, sans-serif";
+      ctx.fillText(`For ${CONFIG.recipientName}`, cx, height * 0.24);
+    } else if (id === "envelope") {
+      const w = Math.min(width * 0.74, 290);
+      const h = w * 0.66;
+      const x = cx - w * 0.5;
+      const y = cy - h * 0.5;
+
+      ctx.strokeStyle = "#ff78be";
+      ctx.lineWidth = 2.5;
+      ctx.fillStyle = "rgba(74, 22, 56, 0.85)";
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, 18);
+      ctx.fill();
+      ctx.stroke();
+
+      const flap = Math.min(1, p * 1.25);
+      ctx.fillStyle = "rgba(128, 34, 86, 0.9)";
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(cx, y + h * (0.55 - flap * 0.45));
+      ctx.lineTo(x + w, y);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#c91d4e";
+      ctx.beginPath();
+      ctx.arc(cx, y + h * 0.52, 20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fff5fa";
+      ctx.font = "600 13px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`for ${CONFIG.recipientName}`, cx, y + h + 32);
+    } else if (id === "fireworks") {
+      if (Math.random() < 0.14) {
+        spawnBurst(
+          width * (0.2 + Math.random() * 0.6),
+          height * (0.18 + Math.random() * 0.35),
+          22
+        );
+      }
+      ctx.fillStyle = "#ffd48a";
+      ctx.font = "700 32px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("Happy 2027", cx, cy - 10);
+      ctx.fillStyle = "#ff99cb";
+      ctx.font = "500 18px system-ui, sans-serif";
+      ctx.fillText(CONFIG.recipientName, cx, cy + 28);
+    } else if (id === "letter") {
+      const cardW = Math.min(width * 0.86, 350);
+      const photoSize = Math.min(cardW * 0.66, 200);
+      const px = cx - photoSize * 0.5;
+      const py = height * 0.13;
+
+      drawPhotoOrFallback(px, py, photoSize, photoSize, 16);
+      ctx.strokeStyle = "rgba(255, 130, 196, 0.8)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(px, py, photoSize, photoSize, 16);
+      ctx.stroke();
+
+      const ly = py + photoSize + 20;
+      const lh = Math.min(height - ly - 32, 220);
+      ctx.fillStyle = "rgba(26, 12, 34, 0.88)";
+      ctx.strokeStyle = "rgba(255, 150, 208, 0.45)";
+      ctx.beginPath();
+      ctx.roundRect(cx - cardW * 0.5, ly, cardW, lh, 18);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#fff5fa";
+      ctx.textAlign = "center";
+      CONFIG.letterLines.forEach((line, i) => {
+        const visible = Math.max(0, Math.min(1, p * CONFIG.letterLines.length - i * 0.65));
+        if (visible <= 0) return;
+        ctx.globalAlpha = visible;
+        ctx.font = i === 0 ? "italic 700 20px Georgia, serif" : "italic 400 15px Georgia, serif";
+        ctx.fillText(line, cx, ly + 36 + i * 34);
+      });
+      ctx.globalAlpha = 1;
+    } else if (id === "morph") {
+      const size = Math.min(width * 0.62, 230);
+      const scale = 1 - p * 0.25;
+      drawPhotoOrFallback(cx - size * 0.5, cy - size * 0.55, size, size * scale, 26 + p * 60);
+
+      for (let i = 0; i < 16; i++) {
+        const angle = t * 0.003 + i * 0.4;
+        const r = (1 - p * 0.65) * 120;
+        ctx.strokeStyle = i % 2 === 0 ? "rgba(255, 122, 188, 0.55)" : "rgba(255, 212, 138, 0.55)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy - 20, Math.max(12, r), angle, angle + 0.9);
+        ctx.stroke();
+      }
+    } else if (id === "lanterns") {
+      for (const l of lanterns) {
+        const ly = (((l.y - t * 0.00004 * l.speed * 18) % 1) + 1) % 1;
+        const lx = l.x * width + Math.sin(t * 0.001 + l.size) * 10 * l.sway;
+        const yPos = ly * height;
+        ctx.fillStyle = l.hue;
+        ctx.globalAlpha = 0.72;
+        ctx.beginPath();
+        ctx.roundRect(lx - l.size * 0.5, yPos - l.size * 0.65, l.size, l.size * 1.3, l.size * 0.45);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "#ffe5b4";
+      ctx.font = "italic 600 26px Georgia, serif";
+      ctx.textAlign = "center";
+      ctx.fillText("to 2027, together", cx, height * 0.22);
+    }
+
+    for (let i = bursts.length - 1; i >= 0; i--) {
+      const b = bursts[i];
+      b.x += b.vx;
+      b.y += b.vy;
+      b.vy += 0.04;
+      b.life -= 0.024;
+      if (b.life <= 0) {
+        bursts.splice(i, 1);
+        continue;
+      }
+      ctx.globalAlpha = Math.max(0, b.life);
+      ctx.fillStyle = b.color;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function frame(now) {
+    const scene = CONFIG.scenes[sceneIndex];
+    const elapsed = now - sceneStart;
+    const p = Math.min(1, elapsed / scene.duration);
+
+    bars.forEach((el, idx) => {
+      if (idx < sceneIndex) el.style.width = "100%";
+      else if (idx === sceneIndex) el.style.width = `${(p * 100).toFixed(1)}%`;
+      else el.style.width = "0%";
+    });
+
+    drawBackground(now);
+    drawScene(scene.id, p, now);
+
+    if (elapsed >= scene.duration && sceneIndex < CONFIG.scenes.length - 1) {
+      setScene(sceneIndex + 1);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  photoBtn.addEventListener("click", () => photoInput.click());
+  photoInput.addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        loadPhotoFromSrc(reader.result, true);
+        showToast("Nijum's photo updated");
+      }
+    };
+    reader.readAsDataURL(file);
+  });
+
+  soundBtn.addEventListener("click", () => {
+    soundOn = !soundOn;
+    soundBtn.textContent = soundOn ? "Sound: On" : "Sound: Off";
+    if (soundOn) triggerChime();
+  });
+
+  const replay = () => {
+    bursts.length = 0;
+    setScene(0);
+    triggerChime();
+  };
+  replayBtn.addEventListener("click", replay);
+  finaleReplayBtn.addEventListener("click", replay);
+
+  launchBtn.addEventListener("click", () => {
+    spawnBurst(width * 0.5, height * 0.45, 36);
+    for (let i = 0; i < 6; i++) {
+      lanterns.push({
+        x: 0.15 + Math.random() * 0.7,
+        y: 0.92,
+        size: 14 + Math.random() * 10,
+        speed: 0.03 + Math.random() * 0.02,
+        sway: (Math.random() - 0.5) * 1.2,
+        hue: i % 2 === 0 ? "#ff98c8" : "#ffd48a"
+      });
+    }
+    triggerChime();
+    showToast("Lantern sent for Nijum");
+  });
+
+  canvas.addEventListener("pointerdown", (e) => {
+    const rect = canvas.getBoundingClientRect();
+    spawnBurst(e.clientX - rect.left, e.clientY - rect.top, 20);
+    triggerChime();
+  });
+
+  window.addEventListener("resize", resize);
+  resize();
+  initPhoto();
+  setScene(0);
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
